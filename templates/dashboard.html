@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ForexAI — Дашборд</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #060910;
+      --bg2:     #0d1117;
+      --bg3:     #111827;
+      --border:  #1e2638;
+      --border2: #2d3a52;
+      --accent:  #3b82f6;
+      --green:   #22c55e;
+      --red:     #ef4444;
+      --amber:   #f59e0b;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --mono:    'DM Mono', monospace;
+      --sans:    'DM Sans', sans-serif;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      /* Тонкая сетка */
+      background-image:
+        linear-gradient(rgba(59,130,246,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59,130,246,0.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* ═══ ШАПКА ═══════════════════════════════════════════ */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      height: 54px;
+      background: rgba(13,17,23,0.95);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 99;
+      backdrop-filter: blur(10px);
+    }
+    .topbar-left {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 17px; font-weight: 700; letter-spacing: -0.3px;
+    }
+    .topbar-right {
+      display: flex; align-items: center; gap: 14px;
+    }
+    .user-pill {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 13px; font-weight: 500; color: var(--text);
+    }
+    .user-dot {
+      width: 7px; height: 7px;
+      background: var(--green); border-radius: 50%;
+    }
+    .btn-link {
+      font-size: 13px; color: var(--muted);
+      text-decoration: none; font-weight: 500;
+      transition: color 0.15s;
+    }
+    .btn-link:hover { color: var(--text); }
+
+    /* ═══ СЕТКА ════════════════════════════════════════════ */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      grid-template-rows: auto 1fr;
+      gap: 20px;
+      padding: 20px 28px;
+      max-width: 1400px;
+      margin: 0 auto;
+      min-height: calc(100vh - 54px);
+    }
+
+    /* ═══ КАРТОЧКИ ══════════════════════════════════════════ */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+    }
+    .card-header {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.7px;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    /* ═══ КНОПКА ОБНОВИТЬ ══════════════════════════════════ */
+    .btn-refresh {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 16px;
+      background: var(--accent);
+      color: #fff; border: none; border-radius: 8px;
+      font-family: var(--sans); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-refresh:hover   { opacity: 0.85; }
+    .btn-refresh:active  { transform: scale(0.97); }
+    .btn-refresh:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-export {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 14px;
+      background: transparent;
+      color: var(--muted); border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--sans); font-size: 13px; font-weight: 500;
+      cursor: pointer; text-decoration: none;
+      transition: all 0.15s;
+    }
+    .btn-export:hover { color: var(--text); border-color: var(--border2); }
+
+    /* ═══ ДАТА-БЕЙДЖ ════════════════════════════════════════ */
+    .date-badge {
+      font-family: var(--mono); font-size: 12px;
+      color: var(--green);
+      background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.2);
+      border-radius: 6px;
+      padding: 3px 10px;
+    }
+
+    /* ═══ СТАТУС ════════════════════════════════════════════ */
+    .status {
+      font-size: 12px; min-height: 18px;
+      font-family: var(--mono);
+      color: var(--muted); margin-top: 8px;
+    }
+    .status.ok  { color: var(--green); }
+    .status.err { color: var(--red);   }
+    .status.loading { color: var(--accent); }
+
+    /* ═══ ПОИСК ════════════════════════════════════════════ */
+    .search-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+    .search-bar input {
+      flex: 1; background: transparent; border: none;
+      color: var(--text); font-family: var(--sans); font-size: 13px;
+      outline: none;
+    }
+    .search-bar input::placeholder { color: var(--muted); }
+
+    /* ═══ ТАБЛИЦА КУРСОВ ════════════════════════════════════ */
+    .rates-wrap { overflow-y: auto; max-height: 520px; }
+
+    .rates-table {
+      width: 100%; border-collapse: collapse; font-size: 13px;
+    }
+    .rates-table thead th {
+      padding: 7px 10px;
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--muted); text-align: left;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: var(--bg2);
+    }
+    .rates-table thead th:nth-child(3),
+    .rates-table thead th:nth-child(4),
+    .rates-table thead th:nth-child(5) { text-align: right; }
+
+    .rates-table tbody tr {
+      border-bottom: 1px solid rgba(30,38,56,0.6);
+      cursor: pointer; transition: background 0.1s;
+    }
+    .rates-table tbody tr:hover { background: rgba(59,130,246,0.05); }
+    .rates-table tbody tr.selected { background: rgba(59,130,246,0.1) !important; }
+
+    .rates-table td {
+      padding: 11px 10px; vertical-align: middle;
+    }
+
+    /* Ячейка валюты */
+    .cell-currency {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .flag   { font-size: 20px; line-height: 1; }
+    .c-code { font-family: var(--mono); font-weight: 600; font-size: 13px; }
+    .c-name { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    /* Ячейка курса */
+    .cell-rate {
+      font-family: var(--mono); font-size: 14px;
+      font-weight: 500; text-align: right;
+    }
+    /* Пояснение — базовая валюта */
+    .cell-base {
+      font-size: 11px; color: var(--muted);
+      text-align: right; font-family: var(--mono);
+    }
+
+    /* Изменение */
+    .cell-change {
+      font-family: var(--mono); font-size: 12px;
+      font-weight: 600; text-align: right;
+    }
+    .up     { color: var(--green); }
+    .down   { color: var(--red);   }
+    .flat   { color: var(--muted); }
+
+    /* Кнопка анализа в строке */
+    .btn-analyze {
+      padding: 4px 10px;
+      background: rgba(59,130,246,0.1);
+      color: var(--accent);
+      border: 1px solid rgba(59,130,246,0.2);
+      border-radius: 6px; font-size: 11px; font-weight: 600;
+      font-family: var(--sans);
+      cursor: pointer; white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn-analyze:hover { background: rgba(59,130,246,0.2); }
+
+    /* ═══ ПРАВАЯ КОЛОНКА ════════════════════════════════════ */
+    .right-col {
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    /* ═══ ТОП ВАЛЮТ ════════════════════════════════════════ */
+    .top-list { display: flex; flex-direction: column; gap: 8px; }
+    .top-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border); border-radius: 10px;
+      cursor: pointer; transition: border-color 0.15s;
+    }
+    .top-item:hover { border-color: var(--border2); }
+    .top-rank {
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      font-family: var(--mono); width: 18px;
+    }
+    .top-info { flex: 1; }
+    .top-code { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+    .top-name { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+    /* ═══ ЧАТ AI ════════════════════════════════════════════ */
+    .chat-messages {
+      display: flex; flex-direction: column; gap: 12px;
+      max-height: 380px; overflow-y: auto;
+      margin-bottom: 14px;
+    }
+
+    /* Системная подсказка */
+    .msg-hint {
+      font-size: 12px; color: var(--muted);
+      text-align: center; padding: 8px 0;
+      line-height: 1.6;
+    }
+    .msg-hint em { color: var(--accent); font-style: normal; }
+
+    /* Пузырь пользователя */
+    .msg-user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 12px 12px 2px 12px;
+      padding: 9px 14px;
+      font-size: 13px; max-width: 90%;
+      line-height: 1.5;
+    }
+
+    /* Пузырь AI */
+    .msg-ai {
+      align-self: flex-start;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 2px 12px 12px 12px;
+      padding: 12px 14px;
+      font-size: 13px; max-width: 95%;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+    .msg-ai-label {
+      font-size: 10px; font-weight: 700; color: var(--accent);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    /* Тег выбранной валюты */
+    .selected-tag {
+      display: none; align-items: center; gap: 8px;
+      padding: 6px 12px;
+      background: rgba(59,130,246,0.1);
+      border: 1px solid rgba(59,130,246,0.25);
+      border-radius: 8px;
+      font-size: 12px; font-weight: 600; color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .selected-tag.show { display: flex; }
+    .selected-tag button {
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 14px; padding: 0; margin-left: auto;
+    }
+
+    /* Ввод вопроса */
+    .chat-input-wrap {
+      display: flex; gap: 8px; align-items: flex-end;
+    }
+    textarea {
+      flex: 1; padding: 10px 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border); border-radius: 10px;
+      color: var(--text); font-family: var(--sans);
+      font-size: 13px; resize: none; outline: none;
+      line-height: 1.5; transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .btn-send {
+      width: 40px; height: 40px; flex-shrink: 0;
+      background: var(--accent); color: #fff; border: none;
+      border-radius: 10px; cursor: pointer; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-send:hover  { opacity: 0.85; }
+    .btn-send:active { transform: scale(0.95); }
+
+    /* Быстрые вопросы */
+    .quick-btns {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px;
+    }
+    .qbtn {
+      padding: 4px 10px;
+      background: transparent;
+      color: var(--muted); border: 1px solid var(--border);
+      border-radius: 16px; font-family: var(--sans);
+      font-size: 11px; cursor: pointer; transition: all 0.15s;
+    }
+    .qbtn:hover { color: var(--text); border-color: var(--border2); }
+
+    /* Индикатор набора */
+    .typing { display: flex; gap: 4px; padding: 4px 2px; }
+    .typing span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted);
+      animation: bounce 1.1s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: .15s; }
+    .typing span:nth-child(3) { animation-delay: .3s;  }
+    @keyframes bounce {
+      0%,60%,100% { transform: translateY(0);    opacity: .4; }
+      30%          { transform: translateY(-5px); opacity: 1;  }
+    }
+
+    /* ═══ ИСТОРИЯ ЗАПРОСОВ ══════════════════════════════════ */
+    .history-list { display: flex; flex-direction: column; gap: 6px; }
+    .history-item {
+      padding: 9px 12px;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 8px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .history-item:hover { border-color: var(--border2); }
+    .h-top {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 3px;
+    }
+    .h-code {
+      font-family: var(--mono); font-size: 12px; font-weight: 600;
+      color: var(--accent);
+    }
+    .h-time { font-size: 10px; color: var(--muted); margin-left: auto; }
+    .h-q    { font-size: 11px; color: var(--muted); }
+
+    /* Скроллбар */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Пустое состояние */
+    .empty { text-align: center; color: var(--muted); font-size: 12px; padding: 16px 0; }
+  </style>
+</head>
+<body>
+
+<!-- ══ ШАПКА ════════════════════════════════════════════════ -->
+<header class="topbar">
+  <div class="topbar-left">
+    💱 ForexAI
+  </div>
+  <div class="topbar-right">
+    <div class="user-pill">
+      <span class="user-dot"></span>
+      {{ username }}
+    </div>
+    <a href="/api/export" class="btn-export">⬇ Экспорт</a>
+    <a href="/logout" class="btn-link">Выйти</a>
+  </div>
+</header>
+
+<!-- ══ ОСНОВНОЙ КОНТЕНТ ══════════════════════════════════════ -->
+<div class="layout">
+
+  <!-- ══ ЛЕВАЯ ЧАСТЬ: таблица курсов ════════════════════════ -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">
+          📊 Курсы валют
+          <span id="dateLabel" style="display:none" class="date-badge"></span>
+        </span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-refresh" id="btnRefresh" onclick="loadRates()">
+            🔄 Обновить
+          </button>
+        </div>
+      </div>
+
+      <!-- Пояснение: что такое курс -->
+      <div id="baseInfo" style="display:none; margin-bottom:12px;
+           font-size:12px; color:var(--muted); font-family:var(--mono);
+           background:var(--bg3); border:1px solid var(--border);
+           border-radius:8px; padding:8px 12px;">
+        💡 Показан курс: сколько единиц валюты даётся за 1 <strong id="baseCurrLabel" style="color:var(--accent)"></strong>
+      </div>
+
+      <!-- Поиск -->
+      <div class="search-bar" id="searchWrap" style="display:none">
+        🔍
+        <input type="text" placeholder="Поиск по коду или названию…"
+               oninput="filterTable(this.value)">
+      </div>
+
+      <div class="rates-wrap">
+        <table class="rates-table" id="ratesTable">
+          <thead>
+            <tr>
+              <th>Валюта</th>
+              <th>Код</th>
+              <th style="text-align:right">Курс к {{ base }}</th>
+              <th style="text-align:right">1 ед. = … {{ base }}</th>
+              <th style="text-align:right">За нед.</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ratesBody">
+            <tr><td colspan="6" class="empty">Нажмите «Обновить» для загрузки курсов</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="status" id="ratesStatus"></div>
+    </div>
+
+  </div>
+
+  <!-- ══ ПРАВАЯ ЧАСТЬ ══════════════════════════════════════ -->
+  <div class="right-col">
+
+    <!-- Топ валют -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px;">🏆 Топ недели</div>
+      <div id="topList" class="top-list">
+        <div class="empty">Загрузите курсы</div>
+      </div>
+    </div>
+
+    <!-- AI чат -->
+    <div class="card" style="flex:1">
+      <div class="card-title" style="margin-bottom:14px;">🤖 AI Аналитик</div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg-hint">
+          Выберите валюту в таблице<br>
+          или нажмите <em>Анализировать</em> в строке.<br>
+          Затем задайте вопрос.
+        </div>
+      </div>
+
+      <!-- Выбранная валюта -->
+      <div class="selected-tag" id="selectedTag">
+        <span id="selectedLabel">—</span>
+        <button onclick="clearSelection()">✕</button>
+      </div>
+
+      <!-- Поле ввода -->
+      <div class="chat-input-wrap">
+        <textarea id="questionInput" rows="2"
+          placeholder="Задайте вопрос о валюте…"></textarea>
+        <button class="btn-send" onclick="sendQuestion()">➤</button>
+      </div>
+
+      <!-- Быстрые вопросы -->
+      <div class="quick-btns">
+        <button class="qbtn" onclick="quickAsk('Объясни текущий курс и причины')">Объяснить курс</button>
+        <button class="qbtn" onclick="quickAsk('Каков краткосрочный прогноз?')">Прогноз</button>
+        <button class="qbtn" onclick="quickAsk('Что влияет на эту валюту сейчас?')">Факторы</button>
+      </div>
+    </div>
+
+    <!-- История запросов -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">📁 История запросов</div>
+      <div class="history-list" id="historyList">
+        {% if queries %}
+          {% for q in queries %}
+          <div class="history-item" onclick="loadFromHistory('{{ q.currency }}', '{{ q.question|e }}')">
+            <div class="h-top">
+              <span class="h-code">{{ q.currency }}</span>
+              <span class="h-time">{{ q.timestamp[:16]|replace('T',' ') }}</span>
+            </div>
+            <div class="h-q">{{ q.question[:55] }}{% if q.question|length > 55 %}…{% endif %}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty">История пуста</div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ JAVASCRIPT ════════════════════════════════════════════ -->
+<script>
+  // Глобальный снимок курсов и выбранная валюта
+  let snapshot       = null;
+  let selectedCode   = null;
+  const BASE         = "{{ base }}";
+
+  // ── Загрузка курсов ──────────────────────────────────────
+  async function loadRates() {
+    const btn = document.getElementById("btnRefresh");
+    setStatus("ratesStatus", "loading", "⟳ Запрос к Fixer.io…");
+    btn.disabled = true;
+
+    try {
+      const res  = await fetch("/api/rates", { method: "POST" });
+      const data = await res.json();
+
+      if (!data.success) throw new Error(data.error);
+
+      snapshot = { date: data.date, base: data.base, rates: data.rates };
+
+      // Показываем пояснение базовой валюты
+      document.getElementById("baseInfo").style.display = "block";
+      document.getElementById("baseCurrLabel").textContent = data.base;
+      document.getElementById("dateLabel").textContent = data.date;
+      document.getElementById("dateLabel").style.display = "inline-block";
+      document.getElementById("searchWrap").style.display = "flex";
+
+      renderTable(data.rows, data.base);
+      renderTop(data.top);
+      setStatus("ratesStatus", "ok", `✓ Загружено ${data.rows.length} валют · ${data.date}`);
+
+    } catch(e) {
+      setStatus("ratesStatus", "err", "✕ " + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── Рендер таблицы ────────────────────────────────────────
+  function renderTable(rows, base) {
+    const tbody = document.getElementById("ratesBody");
+    tbody.innerHTML = rows.map(r => {
+      const chClass = r.change > 0.05 ? "up" : r.change < -0.05 ? "down" : "flat";
+      const chStr   = (r.change > 0 ? "+" : "") + r.change.toFixed(2) + "%";
+      const arrow   = r.change > 0.05 ? "▲" : r.change < -0.05 ? "▼" : "●";
+      // Обратный курс: сколько базовой валюты за 1 единицу этой
+      const inverse = r.rate > 0 ? (1 / r.rate).toFixed(4) : "—";
+      return `<tr data-code="${r.code}" onclick="selectRow('${r.code}', '${r.name}')">
+        <td>
+          <div class="cell-currency">
+            <span class="flag">${r.flag}</span>
+            <div>
+              <div class="c-code">${r.code}</div>
+              <div class="c-name">${r.name}</div>
+            </div>
+          </div>
+        </td>
+        <td class="c-code" style="font-family:var(--mono);font-size:12px;color:var(--muted)">${r.code}</td>
+        <td class="cell-rate">${r.rate}</td>
+        <td class="cell-base">= ${inverse} ${base}</td>
+        <td class="cell-change ${chClass}">${arrow} ${chStr}</td>
+        <td>
+          <button class="btn-analyze"
+            onclick="event.stopPropagation(); quickAnalyze('${r.code}','${r.name}')">
+            AI ↗
+          </button>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  // ── Рендер топа ──────────────────────────────────────────
+  function renderTop(top) {
+    const el = document.getElementById("topList");
+    el.innerHTML = top.map((r, i) => {
+      const cls   = r.change > 0.05 ? "up" : r.change < -0.05 ? "down" : "flat";
+      const arrow = r.change > 0.05 ? "▲" : r.change < -0.05 ? "▼" : "●";
+      return `<div class="top-item" onclick="quickAnalyze('${r.code}','${r.name}')">
+        <span class="top-rank">#${i+1}</span>
+        <span style="font-size:18px">${r.flag}</span>
+        <div class="top-info">
+          <div class="top-code">${r.code}</div>
+          <div class="top-name">${r.name}</div>
+        </div>
+        <span class="cell-change ${cls}" style="font-size:12px;font-family:var(--mono)">
+          ${arrow} ${Math.abs(r.change).toFixed(2)}%
+        </span>
+      </div>`;
+    }).join("");
+  }
+
+  // ── Выбор строки ────────────────────────────────────────
+  function selectRow(code, name) {
+    selectedCode = code;
+    document.querySelectorAll("#ratesBody tr").forEach(tr => {
+      tr.classList.toggle("selected", tr.dataset.code === code);
+    });
+    document.getElementById("selectedLabel").textContent = `${code} — ${name}`;
+    document.getElementById("selectedTag").classList.add("show");
+    document.getElementById("questionInput").focus();
+  }
+
+  function clearSelection() {
+    selectedCode = null;
+    document.getElementById("selectedTag").classList.remove("show");
+    document.querySelectorAll("#ratesBody tr").forEach(tr => tr.classList.remove("selected"));
+  }
+
+  // ── Быстрый анализ из таблицы ───────────────────────────
+  function quickAnalyze(code, name) {
+    selectRow(code, name);
+    sendQuestion("Объясни текущий курс " + code + ": причины и краткий прогноз");
+  }
+
+  function quickAsk(text) {
+    sendQuestion(text);
+  }
+
+  function loadFromHistory(code, question) {
+    // Заполняем поле вопросом из истории
+    document.getElementById("questionInput").value = question;
+    if (snapshot && snapshot.rates[code]) selectRow(code, code);
+  }
+
+  // ── Отправка вопроса к AI ───────────────────────────────
+  async function sendQuestion(prefill) {
+    const textarea = document.getElementById("questionInput");
+    const question = prefill || textarea.value.trim();
+
+    if (!question) { textarea.focus(); return; }
+    if (!snapshot) {
+      addMsg("ai", "⚠ Сначала загрузите курсы кнопкой «Обновить».");
+      return;
+    }
+    if (!selectedCode) {
+      addMsg("ai", "⚠ Выберите валюту в таблице (кликните на строку).");
+      return;
+    }
+
+    addMsg("user", `[${selectedCode}] ${question}`);
+    textarea.value = "";
+
+    const typingId = addTyping();
+
+    try {
+      const res  = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, currency: selectedCode, snapshot })
+      });
+      const data = await res.json();
+      removeMsg(typingId);
+
+      if (!data.success) throw new Error(data.error);
+      addMsg("ai", data.answer);
+
+      // Обновляем историю (перезагрузка не нужна — просто добавляем)
+      prependHistory(selectedCode, question);
+
+    } catch(e) {
+      removeMsg(typingId);
+      addMsg("ai", "✕ Ошибка: " + e.message);
+    }
+  }
+
+  // ── Функции чата ────────────────────────────────────────
+  function addMsg(role, text) {
+    const container = document.getElementById("chatMessages");
+    const div = document.createElement("div");
+
+    if (role === "user") {
+      div.className = "msg-user";
+      div.textContent = text;
+    } else {
+      div.className = "msg-ai";
+      div.innerHTML = `<div class="msg-ai-label">🤖 AI Аналитик</div>${text}`;
+    }
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return div.id = "m" + Date.now();
+  }
+
+  function addTyping() {
+    const container = document.getElementById("chatMessages");
+    const id = "typing" + Date.now();
+    container.insertAdjacentHTML("beforeend",
+      `<div id="${id}" class="msg-ai">
+         <div class="typing"><span></span><span></span><span></span></div>
+       </div>`);
+    container.scrollTop = container.scrollHeight;
+    return id;
+  }
+
+  function removeMsg(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  function prependHistory(code, question) {
+    const list = document.getElementById("historyList");
+    const empties = list.querySelectorAll(".empty");
+    empties.forEach(e => e.remove());
+
+    const now = new Date().toISOString().slice(0,16).replace("T"," ");
+    const div = document.createElement("div");
+    div.className = "history-item";
+    div.onclick = () => loadFromHistory(code, question);
+    div.innerHTML = `<div class="h-top">
+        <span class="h-code">${code}</span>
+        <span class="h-time">${now}</span>
+      </div>
+      <div class="h-q">${question.slice(0,55)}${question.length>55?"…":""}</div>`;
+    list.prepend(div);
+  }
+
+  // ── Поиск по таблице ────────────────────────────────────
+  function filterTable(q) {
+    q = q.toLowerCase();
+    document.querySelectorAll("#ratesBody tr").forEach(tr => {
+      const code = (tr.dataset.code || "").toLowerCase();
+      const name = tr.querySelector(".c-name")?.textContent.toLowerCase() || "";
+      tr.style.display = (code.includes(q) || name.includes(q)) ? "" : "none";
+    });
+  }
+
+  // ── Статус ──────────────────────────────────────────────
+  function setStatus(id, cls, text) {
+    const el = document.getElementById(id);
+    el.className = "status " + cls;
+    el.textContent = text;
+  }
+
+  // Enter → отправить (Shift+Enter → новая строка)
+  document.getElementById("questionInput").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendQuestion(); }
+  });
+</script>
+
+</body>
+</html>
